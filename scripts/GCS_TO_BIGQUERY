@@ -1,0 +1,84 @@
+To create tables in Biquery columns with string datatype and load data from GCS
+
+#install python -m pip install --upgrade google-cloud-bigquery
+
+from google.cloud import bigquery
+
+# 1. Create BigQuery client
+client = bigquery.Client(project="vaarahi-b57")
+
+# 2. Define dataset and bucket
+dataset = "vaarahi-b57.bigquery_medallion_bronze"
+bucket = "bigquerymedallion"
+
+# 3. Define table names
+table_names = [
+    "crm_cust_info",
+    "crm_prod_info",
+    "crm_sales_details",
+    "erp_cust_az12",
+    "erp_loc_a101",
+    "erp_px_cat_g1v2"
+]
+
+# 4. Define schemas (all columns as STRING)
+schemas = [
+    ["cst_id", "cst_key", "cst_firstname", "cst_lastname",
+     "cst_marital_status", "cst_gndr", "cst_create_date"],
+
+    ["prd_id", "prd_key", "prd_nm", "prd_cost",
+     "prd_line", "prd_start_dt", "prd_end_dt"],
+
+    ["sls_ord_num", "sls_prd_key", "sls_cust_id",
+     "sls_order_dt", "sls_ship_dt", "sls_due_dt",
+     "sls_sales", "sls_quantity", "sls_price"],
+
+    ["CID", "BDATE", "GEN"],
+
+    ["CID", "CNTRY"],
+
+    ["ID", "CAT", "SUBCAT", "MAINTENANCE"]
+]
+
+# 5. Loop through tables and schemas
+for table_name, columns in zip(table_names, schemas):
+
+    print(f"Processing table: {table_name}")
+
+    # Create table ID
+    table_id = f"{dataset}.{table_name}"
+
+    # Define BigQuery schema
+    schema = [
+        bigquery.SchemaField(column, "STRING")
+        for column in columns
+    ]
+
+    # Create BigQuery table if it does not exist
+    table = bigquery.Table(table_id, schema=schema)
+    client.create_table(table, exists_ok=True)
+
+    # Define GCS file location
+    uri = f"gs://{bucket}/landing/{table_name}.csv"
+
+    # 6. Configure load job
+    job_config = bigquery.LoadJobConfig(
+        source_format=bigquery.SourceFormat.CSV,
+        skip_leading_rows=1,
+        schema=schema,
+        write_disposition="WRITE_APPEND"
+    )
+
+    # 7. Load data from GCS into BigQuery
+    job = client.load_table_from_uri(
+        uri,
+        table_id,
+        job_config=job_config
+    )
+
+    # 8. Wait for completion
+    job.result()
+
+    print(f"{table_name} loaded successfully")
+
+print("All Bronze tables loaded successfully!")
