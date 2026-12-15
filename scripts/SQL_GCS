@@ -1,0 +1,63 @@
+Python code to move data from Database to GCS
+
+import mysql.connector
+import pandas as pd
+from google.cloud import storage
+
+# 1. Connect to MySQL
+conn = mysql.connector.connect(
+    host="localhost",
+    user="pythonuser",
+    password="Python@123",
+    database="bronze"
+)
+
+# 2. Extract data
+df = pd.read_sql("SELECT * FROM bronze.crm_cust_info", conn)
+df1 = pd.read_sql("SELECT * FROM bronze.crm_prod_info", conn)
+df2 = pd.read_sql("SELECT * FROM bronze.crm_sales_details", conn)
+df3 = pd.read_sql("SELECT * FROM bronze.erp_cust_az12", conn)
+df4= pd.read_sql("SELECT * FROM bronze.erp_loc_a101", conn)
+df5 = pd.read_sql("SELECT * FROM bronze.erp_px_cat_g1v2", conn)
+
+# 3. Save data as CSV
+df.to_csv("crm_cust_info.csv", index=False)
+df1.to_csv("crm_prod_info.csv", index=False)
+df2.to_csv("crm_sales_details.csv", index=False)
+df3.to_csv("erp_cust_az12.csv", index=False)
+df4.to_csv("erp_loc_a101.csv", index=False)
+df5.to_csv("erp_px_cat_g1v2.csv", index=False)
+
+
+# 4. Connect to GCS
+client = storage.Client(project="vaarahi-b57")
+
+bucket = client.bucket("bigquerymedallion")
+
+bucket.blob("landing/crm_cust_info.csv").upload_from_filename(
+    "crm_cust_info.csv"
+)
+
+bucket.blob("landing/crm_prod_info.csv").upload_from_filename(
+    "crm_prod_info.csv"
+)
+
+bucket.blob("landing/crm_sales_details.csv").upload_from_filename(
+    "crm_sales_details.csv"
+)
+
+bucket.blob("landing/erp_cust_az12.csv").upload_from_filename(
+    "erp_cust_az12.csv"
+)
+
+bucket.blob("landing/erp_loc_a101.csv").upload_from_filename(
+    "erp_loc_a101.csv"
+)
+
+bucket.blob("landing/erp_px_cat_g1v2.csv").upload_from_filename(
+    "erp_px_cat_g1v2.csv"
+)
+
+print("Data successfully uploaded to GCS!")
+
+conn.close()
